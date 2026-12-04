@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UHCP Communication JSON 0.3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "metadata", "communication"],
+  "properties": {
+    "version": { "const": "0.3" },
+    "metadata": { "$ref": "#/$defs/metadata" },
+    "communication": { "$ref": "#/$defs/communication" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "metadata": { "properties": {
+        "communication_channels": { "contains": { "const": "text" } }
+      } } } },
+      "then": { "properties": { "communication": { "required": ["verbal"] } } }
+    },
+    {
+      "if": { "properties": { "metadata": { "properties": {
+        "communication_channels": { "contains": { "const": "audio" } }
+      } } } },
+      "then": { "$ref": "#/$defs/withAudio" },
+      "else": { "not": { "$ref": "#/$defs/withAudio" } }
+    },
+    {
+      "if": { "properties": { "metadata": { "properties": {
+        "communication_channels": { "contains": { "const": "video" } }
+      } } } },
+      "then": { "$ref": "#/$defs/withVideo" },
+      "else": { "not": { "$ref": "#/$defs/withVideo" } }
+    },
+    {
+      "if": { "properties": { "metadata": { "properties": {
+        "communication_channels": { "contains": { "const": "haptic" } }
+      } } } },
+      "then": { "$ref": "#/$defs/withHaptic" },
+      "else": { "not": { "$ref": "#/$defs/withHaptic" } }
+    }
+  ],
+  "$defs": {
+    "withAudio": {
+      "properties": { "communication": {
+        "required": ["annotations"],
+        "properties": { "annotations": { "contains": {
+          "required": ["channel"], "properties": { "channel": { "const": "audio" } }
+        } } }
+      } }
+    },
+    "withVideo": {
+      "properties": { "communication": {
+        "required": ["annotations"],
+        "properties": { "annotations": { "contains": {
+          "required": ["channel"], "properties": { "channel": { "const": "video" } }
+        } } }
+      } }
+    },
+    "withHaptic": {
+      "properties": { "communication": {
+        "required": ["annotations"],
+        "properties": { "annotations": { "contains": {
+          "required": ["channel"], "properties": { "channel": { "const": "haptic" } }
+        } } }
+      } }
+    },
+    "string": { "type": "string", "minLength": 1 },
+    "natural": { "type": "integer", "minimum": 0 },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "unitInterval": { "type": "number", "minimum": 0, "maximum": 1 },
+    "participant": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/string" },
+        "name": { "$ref": "#/$defs/string" }
+      }
+    },
+    "metadata": {
+      "type": "object", "additionalProperties": false,
+      "required": ["message_id", "sender", "receiver", "communication_channels"],
+      "properties": {
+        "message_id": { "$ref": "#/$defs/string" },
+        "conversation_id": { "$ref": "#/$defs/string" },
+        "reply_to": { "$ref": "#/$defs/string" },
+        "replaces": { "$ref": "#/$defs/string" },
+        "sender": { "$ref": "#/$defs/participant" },
+        "receiver": { "$ref": "#/$defs/participant" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "language": { "$ref": "#/$defs/string" },
+        "communication_channels": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["text", "audio", "video", "haptic"] }
+        }
+      }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "enum": ["person", "sensor", "model", "software"] },
+        "id": { "$ref": "#/$defs/string" }
+      }
+    },
+    "origin": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "source"],
+      "properties": {
+        "kind": { "enum": ["measured", "observed", "declared", "generated"] },
+        "source": { "$ref": "#/$defs/source" },
+        "confidence": { "$ref": "#/$defs/unitInterval" },
+        "uncertainty_abs": { "type": "number", "minimum": 0 },
+        "note": { "$ref": "#/$defs/string" }
+      },
+      "if": { "required": ["uncertainty_abs"] },
+      "then": { "properties": { "kind": { "const": "measured" } } }
+    },
+    "declared": { "properties": { "kind": { "const": "declared" } } },
+    "verbal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "origin"],
+      "properties": {
+        "text": { "$ref": "#/$defs/string" },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "properties": { "kind": { "enum": ["observed", "declared", "generated"] } }
+        }
+      }
+    },
+    "communication": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "verbal": { "$ref": "#/$defs/verbal" },
+        "annotations": {
+          "type": "array", "minItems": 1,
+          "items": { "$ref": "#/$defs/annotation" }
+        }
+      },
+      "if": { "required": ["verbal"] },
+      "then": {
+        "properties": { "annotations": { "items": { "not": { "required": ["standalone"] } } } }
+      },
+      "else": {
+        "required": ["annotations"],
+        "properties": {
+          "annotations": {
+            "contains": { "required": ["standalone"] },
+            "items": {
+              "anyOf": [ { "required": ["standalone"] }, { "required": ["global"] } ],
+              "properties": {
+                "dimension": { "not": { "const": "verbal" } },
+                "signal": { "not": { "const": "speech_rate" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "annotation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dimension", "signal", "origin"],
+      "properties": {
+        "dimension": { "enum": [
+          "verbal", "paraverbal", "nonverbal", "spatial", "temporal",
+          "appearance", "relational", "psychological", "contextual", "technical"
+        ] },
+        "signal": { "$ref": "#/$defs/string" },
+        "span": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "$ref": "#/$defs/natural" }
+        },
+        "anchor": { "$ref": "#/$defs/natural" },
+        "global": { "const": true },
+        "standalone": { "const": true },
+        "channel": { "enum": ["audio", "video", "haptic"] },
+        "origin": { "$ref": "#/$defs/origin" },
+        "value": { "oneOf": [
+          { "$ref": "#/$defs/string" }, { "type": "number" }, { "type": "boolean" }
+        ] },
+        "duration_ms": { "$ref": "#/$defs/natural" },
+        "baseline": { "$ref": "#/$defs/string" }
+      },
+      "oneOf": [
+        { "required": ["span"] }, { "required": ["anchor"] },
+        { "required": ["global"] }, { "required": ["standalone"] }
+      ],
+      "allOf": [
+        { "$ref": "#/$defs/vocabulary" },
+        {
+          "if": { "required": ["channel"] },
+          "then": {
+            "properties": { "origin": { "properties": {
+              "kind": { "enum": ["measured", "observed", "generated"] }
+            } } },
+            "anyOf": [
+              { "properties": {
+                "dimension": { "const": "technical" }, "signal": { "const": "channel_issue" }
+              } },
+              { "properties": {
+                "channel": { "const": "audio" },
+                "dimension": { "enum": ["paraverbal", "temporal", "contextual"] }
+              } },
+              { "properties": {
+                "channel": { "const": "video" },
+                "dimension": { "enum": ["nonverbal", "spatial", "appearance", "contextual"] }
+              } },
+              { "properties": {
+                "channel": { "const": "haptic" }, "dimension": { "const": "nonverbal" }
+              } }
+            ]
+          }
+        },
+        {
+          "if": { "properties": { "signal": { "const": "pause" } } },
+          "then": {
+            "not": { "required": ["value"] },
+            "anyOf": [ { "required": ["anchor"] }, { "required": ["standalone"] } ]
+          },
+          "else": { "required": ["value"], "not": { "required": ["duration_ms"] } }
+        },
+        {
+          "if": { "properties": { "signal": { "const": "speech_rate" } } },
+          "then": {
+            "required": ["baseline"],
+            "anyOf": [ { "required": ["span"] }, { "required": ["global"] } ]
+          },
+          "else": { "not": { "required": ["baseline"] } }
+        },
+        {
+          "if": { "properties": { "origin": { "properties": { "kind": { "const": "measured" } } } } },
+          "then": { "anyOf": [
+            { "required": ["value"], "properties": { "value": { "type": "number" } } },
+            { "required": ["duration_ms"] }
+          ] }
+        }
+      ]
+    },
+    "vocabulary": {
+      "oneOf": [
+        { "properties": {
+          "dimension": { "const": "verbal" }, "signal": { "const": "claim" },
+          "value": { "$ref": "#/$defs/string" }, "origin": { "$ref": "#/$defs/declared" }
+        } },
+        { "properties": {
+          "dimension": { "const": "verbal" }, "signal": { "const": "rhetorical_style" },
+          "value": { "enum": ["irony", "sarcasm", "humor"] }, "origin": { "$ref": "#/$defs/declared" }
+        } },
+        { "properties": {
+          "dimension": { "const": "paraverbal" }, "signal": { "const": "tone" },
+          "value": { "enum": ["whispered", "breathy", "pressed"] }
+        } },
+        { "properties": {
+          "dimension": { "const": "paraverbal" }, "signal": { "enum": ["pitch_hz", "speech_rate"] },
+          "value": { "$ref": "#/$defs/positive" }
+        } },
+        { "properties": {
+          "dimension": { "const": "paraverbal" }, "signal": { "const": "emphasis" },
+          "value": { "$ref": "#/$defs/unitInterval" }
+        } },
+        { "properties": {
+          "dimension": { "const": "nonverbal" }, "signal": { "const": "facial_expression" },
+          "value": { "enum": ["smile", "frown", "raised_eyebrows"] }
+        } },
+        { "properties": {
+          "dimension": { "const": "nonverbal" }, "signal": { "const": "gesture" },
+          "value": { "enum": ["nod", "head_shake", "wave"] }
+        } },
+        { "properties": {
+          "dimension": { "const": "nonverbal" }, "signal": { "const": "eye_contact" },
+          "value": { "type": "boolean" }
+        } },
+        { "properties": {
+          "dimension": { "const": "spatial" }, "signal": { "const": "distance_m" },
+          "value": { "type": "number", "minimum": 0 }
+        } },
+        { "properties": {
+          "dimension": { "const": "temporal" }, "signal": { "const": "pause" }
+        } },
+        { "properties": {
+          "dimension": { "const": "temporal" }, "signal": { "const": "duration_ms" },
+          "value": { "$ref": "#/$defs/natural" }
+        } },
+        { "properties": {
+          "dimension": { "const": "appearance" }, "signal": { "const": "clothing" },
+          "value": { "$ref": "#/$defs/string" }
+        } },
+        { "properties": {
+          "dimension": { "const": "relational" }, "signal": { "const": "form_of_address" },
+          "value": { "$ref": "#/$defs/string" }
+        } },
+        { "properties": {
+          "dimension": { "const": "relational" }, "signal": { "const": "relationship_statement" },
+          "value": { "$ref": "#/$defs/string" }, "origin": { "$ref": "#/$defs/declared" }
+        } },
+        { "properties": {
+          "dimension": { "const": "contextual" }, "signal": { "const": "setting" },
+          "value": { "$ref": "#/$defs/string" }
+        } },
+        { "properties": {
+          "dimension": { "const": "technical" }, "signal": { "const": "channel_issue" },
+          "value": { "enum": ["clipping", "dropout", "occluded", "unavailable"] }
+        } },
+        { "properties": {
+          "signal": { "const": "description" }, "value": { "$ref": "#/$defs/string" }
+        } },
+        { "properties": {
+          "signal": { "pattern": "^x-[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+(?![\\s\\S])" }
+        } }
+      ]
+    }
+  }
+}
