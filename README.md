@@ -20,5 +20,7 @@ For an example architecture with a text-based LLM, specialized models, and adapt
 |---|---|
 | Specification text in English and German, including this README | [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt) |
 | Machine-readable schema and JSON blocks identified in the specification, including the embedded schema and example messages | [MPL 2.0](LICENSES/MPL-2.0.txt) |
+| [GitHub Actions workflow](.github/workflows/pages.yml), HTML generation scripts (`pages/build.mjs` and `pages/document.mjs`) and stylesheet (`pages/styles.css`) | [GNU General Public License v3.0 only](pages/LICENSES/GPL-3.0-only.txt) (`GPL-3.0-only`) |
+| UHCP logo (`pages/assets/uhcp-logo.png`) and embedded copies | [Separate logo usage terms](pages/LOGO-USAGE.md) |
 
-Use **UHCP Project** for attribution. The [schema license notice](schema/communication.schema.json.license) accompanies the standalone JSON file.
+Use **Universal Human Cognition Project (UHCP)** for attribution. The [schema license notice](schema/communication.schema.json.license) accompanies the standalone JSON file.
